@@ -21,7 +21,9 @@ function enter() {
     console.log(JSON.stringify(exp, null, 2));
     let result = differentiate(exp);
     console.log(JSON.stringify(result,null,2));
-    resultDisplay.textContent = toString(result);
+    let simplified = simplify(result);
+    console.log(JSON.stringify(simplified,null,2));
+    resultDisplay.textContent = toString(simplified);
 }
 function split(input) {
     const regex = /\s*(\d+(?:\.\d+)?|[a-zA-Z]+|[+\-*\/^{}]|(\\frac)|(\\left\()|(\\right\))|(\\cdot))/gy;
@@ -181,9 +183,9 @@ function differentiate(node, variable = "x") {
         const v = node.right;
 
         const du = differentiate(u, variable);
-        console.log(JSON.stringify(left,null,2));
+        console.log(JSON.stringify(du,null,2));
         const dv = differentiate(v, variable);
-        console.log(JSON.stringify(left,null,2));
+        console.log(JSON.stringify(dv,null,2));
 
         switch (node.op) {
             // Sum rule
@@ -226,13 +228,11 @@ function differentiate(node, variable = "x") {
                     );
                 }
 
-                // General power rule:
-                // (u^v)' = u^v * (v' ln(u) + v*u'/u)
                 return bin("*",
                     node,
-                    bin("+",
-                        bin("*", dv, func("ln", u)),
-                        bin("*", v, bin("/", du, u))
+                    bin("*",
+                        func("ln", u),
+                        dv
                     )
                 );
         }
@@ -284,7 +284,6 @@ function differentiate(node, variable = "x") {
     }
 }
 
-// 4. HELPER FUNCTIONS
 function bin(op, left, right) {
     return { type: "bin", op, left, right };
 }
@@ -293,7 +292,6 @@ function func(name, arg) {
     return { type: "func", name, arg };
 }
 
-// 5. SIMPLIFICATION
 function simplify(node) {
     if (node.type === "num" || node.type === "var") {
         return node;
@@ -312,7 +310,6 @@ function simplify(node) {
     const isNum = n => n.type === "num";
     const value = n => n.value;
 
-    // Constant folding
     if (isNum(left) && isNum(right)) {
         switch (node.op) {
             case "+": return { type: "num", value: value(left) + value(right) };
@@ -367,7 +364,6 @@ function simplify(node) {
     return { type: "bin", op: node.op, left, right };
 }
 
-// 6. CONVERT EXPRESSION TREE BACK INTO MATHEMATICAL TEXT
 function toString(node, parentPrecedence = 0) {
     if (node.type === "num") {
         return String(Number(node.value.toFixed(10)));
@@ -406,11 +402,9 @@ function toString(node, parentPrecedence = 0) {
     return result;
 }
 
-// 7. MAIN FUNCTION
 function symbolicDifferentiate(input, variable = "x") {
     const tree = parse(input);
     const derivative = differentiate(tree, variable);
-    // const simplified = simplify(derivative);
-    return toString(derivative);
-    // return toString(simplified);
+    const simplified = simplify(derivative);
+    return toString(simplified);
 }

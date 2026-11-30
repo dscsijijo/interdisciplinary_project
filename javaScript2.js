@@ -33,5 +33,5 @@ function next(){
         3:'',
         4:''
     }
-    problem.latex(problem[num]);
+    problemSpan.latex(problem[num]);
 }
