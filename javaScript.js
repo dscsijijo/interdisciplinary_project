@@ -163,9 +163,7 @@ function parse(input) {
 
     return result;
 }
-//
-//–––––
-//
+
 function differentiate(node, variable = "x") {
     const zero = () => ({ type: "num", value: 0 });
     const one = () => ({ type: "num", value: 1 });
@@ -188,22 +186,18 @@ function differentiate(node, variable = "x") {
         console.log(JSON.stringify(dv,null,2));
 
         switch (node.op) {
-            // Sum rule
             case "+":
                 return bin("+", du, dv);
 
-            // Difference rule
             case "-":
                 return bin("-", du, dv);
 
-            // Product rule: (uv)' = u'v + uv'
             case "*":
                 return bin("+",
                     bin("*", du, v),
                     bin("*", u, dv)
                 );
 
-            // Quotient rule: (u/v)' = (u'v - uv') / v²
             case "/":
                 return bin("/",
                     bin("-",
@@ -213,7 +207,6 @@ function differentiate(node, variable = "x") {
                     bin("^", v, { type: "num", value: 2 })
                 );
 
-            // Power rule for constant exponents
             case "^":
                 if (v.type === "num") {
                     return bin("*",
