@@ -32,3 +32,17 @@ body{
     border:1px solid darkgrey;
     border-top: 0;
 }
+ul {
+    text-align: left;
+    list-style-position: inside;
+    padding-left: 0;
+}
+table{
+    text-align: center;
+    border-collapse: collapse;
+    width: 80%;
+    margin: 0 auto;
+}
+td,th{
+    border: 1px solid black;
+}
