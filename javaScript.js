@@ -11,7 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
     });
-    MQ.MathField(document.getElementById('math-field'), {autoCommands: 'sin'});
+    MQ.MathField(document.getElementById('math-field'), { autoCommands: 'sin' });
 });
 function enter() {
     const mathFieldSpan = document.getElementById('math-field');
@@ -20,9 +20,9 @@ function enter() {
     const exp = parse(enteredMath);
     console.log(JSON.stringify(exp, null, 2));
     let result = differentiate(exp);
-    console.log(JSON.stringify(result,null,2));
+    console.log(JSON.stringify(result, null, 2));
     let simplified = simplify(result);
-    console.log(JSON.stringify(simplified,null,2));
+    console.log(JSON.stringify(simplified, null, 2));
     resultDisplay.textContent = toString(simplified);
 }
 function split(input) {
@@ -46,7 +46,7 @@ function split(input) {
 }
 function parse(input) {
     const exp = split(input);
-    exp.forEach((value,index) => {console.log(`${index}:${value}`)});
+    exp.forEach((value, index) => { console.log(`${index}:${value}`) });
     let pos = 0;
 
     function peek() {
@@ -93,9 +93,9 @@ function parse(input) {
                 throw new Error("Missing closing parenthesis");
             }
         }
-        else if (current === "\\left{") {
+        else if (current === "{") {
             left = expression();
-            if (consume() !== "\\right}") {
+            if (consume() !== "}") {
                 throw new Error("Missing closing parenthesis");
             }
         }
@@ -114,8 +114,8 @@ function parse(input) {
             if (consume() !== "}") {
                 throw new Error("Expected '}' after denominator");
             }
-            let op="/";
-            left = { type: "bin",op, left, right };
+            let op = "/";
+            left = { type: "bin", op, left, right };
         }
         else {
             throw new Error("Unexpected exp: " + current);
@@ -126,7 +126,6 @@ function parse(input) {
             "\\cdot": 2,
             "^": 4
         };
-
         while (peek() && precedence[peek()] >= minPrecedence) {
             const op = consume();
             const p = precedence[op];
@@ -134,21 +133,21 @@ function parse(input) {
             const nextMin = op === "^" ? p : p + 1;
 
             const right = expression(nextMin);
-            if(op==="\\cdot"){
-                let op="*";
-                left={
+            if (op === "\\cdot") {
+                let op = "*";
+                left = {
                     type: "bin",
                     op,
                     left,
                     right
                 };
-            }else{
+            } else {
                 left = {
-                type: "bin",
-                op,
-                left,
-                right
-            };
+                    type: "bin",
+                    op,
+                    left,
+                    right
+                };
             }
         }
 
@@ -163,7 +162,35 @@ function parse(input) {
 
     return result;
 }
+function getConstantValue(node) {
+    if (node.type === "num") {
+        return node.value;
+    }
 
+    if (node.type === "bin") {
+        const left = getConstantValue(node.left);
+        const right = getConstantValue(node.right);
+
+        if (left === null || right === null) {
+            return null;
+        }
+
+        switch (node.op) {
+            case "+":
+                return left + right;
+            case "-":
+                return left - right;
+            case "*":
+                return left * right;
+            case "/":
+                return right !== 0 ? left / right : null;
+            case "^":
+                return left ** right;
+        }
+    }
+
+    return null;
+}
 function differentiate(node, variable = "x") {
     const zero = () => ({ type: "num", value: 0 });
     const one = () => ({ type: "num", value: 1 });
@@ -181,9 +208,7 @@ function differentiate(node, variable = "x") {
         const v = node.right;
 
         const du = differentiate(u, variable);
-        console.log(JSON.stringify(du,null,2));
         const dv = differentiate(v, variable);
-        console.log(JSON.stringify(dv,null,2));
 
         switch (node.op) {
             case "+":
@@ -208,24 +233,24 @@ function differentiate(node, variable = "x") {
                 );
 
             case "^":
-                if (v.type === "num") {
-                    return bin("*",
-                        bin("*",
-                            { type: "num", value: v.value },
-                            bin("^", u, {
-                                type: "num",
-                                value: v.value - 1
-                            })
-                        ),
-                        du
-                    );
-                }
-
+                let constantValue = getConstantValue(v);
+                    if (constantValue !== null) {
+                        return bin("*",
+                            bin("*",
+                                { type: "num", value: constantValue },
+                                bin("^", u, {
+                                    type: "num",
+                                    value: constantValue - 1
+                                })
+                            ),
+                            du
+                        );
+                    }
                 return bin("*",
                     node,
-                    bin("*",
-                        func("ln", u),
-                        dv
+                    bin("+",
+                        bin("*", dv, func("ln", u)),
+                        bin("/", bin("*", v, du), u)
                     )
                 );
         }
