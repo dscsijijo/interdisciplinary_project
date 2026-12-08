@@ -1,8 +1,9 @@
 document.addEventListener('DOMContentLoaded', () => {
+    // Initialize MathQuill
     let MQ = MathQuill.getInterface(2);
-
     let mathFieldSpan = document.getElementById('math-field');
     let latexSpan = document.getElementById('latex-output');
+    //create an editable math field for the answer
     let mathField = MQ.MathField(mathFieldSpan, {
         handlers: {
             edit: function () {
@@ -12,24 +13,32 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
     MQ.MathField(document.getElementById('math-field'), { autoCommands: 'sin' });
+    MQ.MathField(document.getElementById('math-field'), { autoCommands: 'cos' });
+    MQ.MathField(document.getElementById('math-field'), { autoCommands: 'log' });
 });
 function enter() {
     const mathFieldSpan = document.getElementById('math-field');
+    //get entered math from the math field
     const enteredMath = document.getElementById('latex-output').textContent;
     const resultDisplay = document.getElementById('result');
+    //parse the entered math to binary tree
     const exp = parse(enteredMath);
     console.log(JSON.stringify(exp, null, 2));
+    //differentiate the binary tree recursively
     let result = differentiate(exp);
     console.log(JSON.stringify(result, null, 2));
+    //simplify the binary tree
     let simplified = simplify(result);
     console.log(JSON.stringify(simplified, null, 2));
+    //convert the simplified binary tree back to string
     resultDisplay.textContent = toString(simplified);
 }
 function split(input) {
+    //match patterns for numbers, variables, operators, and functions
     const regex = /\s*(\d+(?:\.\d+)?|[a-zA-Z]+|[+\-*\/^{}]|(\\frac)|(\\left\()|(\\right\))|(\\cdot))/gy;
     const exp = [];
     let position = 0;
-
+    //travers the input string and match the patterns using regex and store them in an array as either numbers, variables, operators, or functions
     while (position < input.length) {
         regex.lastIndex = position;
         const match = regex.exec(input);
@@ -48,91 +57,108 @@ function parse(input) {
     const exp = split(input);
     exp.forEach((value, index) => { console.log(`${index}:${value}`) });
     let pos = 0;
-
-    function peek() {
+    //helper functions
+    function front() {
         return exp[pos];
     }
-
-    function consume() {
+    function next() {
         return exp[pos++];
     }
 
-    function expression(minPrecedence = 0) {
+    function expression(minPrecedence) {
         let left;
-        const current = consume();
+        const current = next();
 
+        //if the current string is a number, create a number node
         if (!isNaN(current)) {
             left = { type: "num", value: Number(current) };
         }
 
+        //when detecting a negative sign with no operand before it, interpret it as a unary operation and make the next operand a negative number or variable multiplied by -1
         else if (current === "-") {
-            left = {
-                type: "bin",
-                op: "*",
-                left: { type: "num", value: -1 },
-                right: expression(3)
-            };
+            const next = expression(3);
+            if (next.type === "num") {
+                left = { type: "num", value: -next.value };
+            } else {
+                left = {
+                    type: "bin",
+                    op: "*",
+                    left: { type: "num", value: -1 },
+                    right: expression(3)
+                };
+            }
         }
+        //if the current string is a letter, check if it is a function or a variable
         else if (/^[a-zA-Z]+$/.test(current)) {
-            if (peek() === "\\left(") {
-                consume();
-
-                const arg = expression();
-
-                if (consume() !== "\\right)") {
+            //if followed by bracket, it is a function, otherwise it is a variable
+            if (front() === "\\left(") {
+                next();
+                //parse the argument of the function
+                const arg = expression(0);
+                //check for brackets not closed
+                if (next() !== "\\right)") {
                     throw new Error("Missing closing parenthesis");
                 }
-
+                //create a function node with the function name and argument
                 left = { type: "func", name: current, arg };
             } else {
+                //create a variable node with the variable name
                 left = { type: "var", name: current };
             }
+        //if the current string is bracket, parse the argument inside into a node
         } else if (current === "\\left(") {
-            left = expression();
-            if (consume() !== "\\right)") {
+            left = expression(0);
+            if (next() !== "\\right)") {
                 throw new Error("Missing closing parenthesis");
             }
         }
+        //if the current string is a curly bracket, parse the argument inside into a node
         else if (current === "{") {
-            left = expression();
-            if (consume() !== "}") {
+            left = expression(0);
+            if (next() !== "}") {
                 throw new Error("Missing closing parenthesis");
             }
         }
+        //if the current string is a fraction, parse the numerator and denominator into nodes and create a binary node with the operator as division
         else if (current === "\\frac") {
-            if (consume() !== "{") {
+            if (next() !== "{") {
                 throw new Error("Expected '{' after \\frac");
             }
-            left = expression();
-            if (consume() !== "}") {
+            left = expression(0);
+            if (next() !== "}") {
                 throw new Error("Expected '}' after numerator");
             }
-            if (consume() !== "{") {
+            if (next() !== "{") {
                 throw new Error("Expected '{' before denominator");
             }
-            let right = expression();
-            if (consume() !== "}") {
+            let right = expression(0);
+            if (next() !== "}") {
                 throw new Error("Expected '}' after denominator");
             }
             let op = "/";
             left = { type: "bin", op, left, right };
         }
+        //if the current string is none of the above, such as an operator without an operand before it, throw an error
         else {
             throw new Error("Unexpected exp: " + current);
         }
+        //define the precedence of the operators so the parser can parse the expression according to order of operations
         const precedence = {
             "+": 1,
             "-": 1,
             "\\cdot": 2,
             "^": 4
         };
-        while (peek() && precedence[peek()] >= minPrecedence) {
-            const op = consume();
+        //check if operator exist and if the operator has higher precedence and should be avaluated first
+        while (front() && precedence[front()] >= minPrecedence) {
+            const op = next();
             const p = precedence[op];
 
+            //left associative operators should be evaluated from left to right, so the current operator have higher precedence than the next operator
             const nextMin = op === "^" ? p : p + 1;
-
+            //parse the right operand into a node
             const right = expression(nextMin);
+            //handle multiplication operator because it is represented by \cdot in latex, but should be represented by * in the binary tree
             if (op === "\\cdot") {
                 let op = "*";
                 left = {
@@ -141,6 +167,7 @@ function parse(input) {
                     left,
                     right
                 };
+            //create a binary node with the operator and left and right operands for other operators
             } else {
                 left = {
                     type: "bin",
@@ -154,42 +181,13 @@ function parse(input) {
         return left;
     }
 
-    const result = expression();
+    const result = expression(0);
 
     if (pos !== exp.length) {
-        throw new Error("Unexpected exp: " + peek());
+        throw new Error("Unexpected exp: " + front());
     }
 
     return result;
-}
-function getConstantValue(node) {
-    if (node.type === "num") {
-        return node.value;
-    }
-
-    if (node.type === "bin") {
-        const left = getConstantValue(node.left);
-        const right = getConstantValue(node.right);
-
-        if (left === null || right === null) {
-            return null;
-        }
-
-        switch (node.op) {
-            case "+":
-                return left + right;
-            case "-":
-                return left - right;
-            case "*":
-                return left * right;
-            case "/":
-                return right !== 0 ? left / right : null;
-            case "^":
-                return left ** right;
-        }
-    }
-
-    return null;
 }
 function differentiate(node, variable = "x") {
     const zero = () => ({ type: "num", value: 0 });
@@ -233,19 +231,18 @@ function differentiate(node, variable = "x") {
                 );
 
             case "^":
-                let constantValue = getConstantValue(v);
-                    if (constantValue !== null) {
-                        return bin("*",
-                            bin("*",
-                                { type: "num", value: constantValue },
-                                bin("^", u, {
-                                    type: "num",
-                                    value: constantValue - 1
-                                })
-                            ),
-                            du
-                        );
-                    }
+                if (v.type=== "num") {
+                    return bin("*",
+                        bin("*",
+                            { type: "num", value: v.value },
+                            bin("^", u, {
+                                type: "num",
+                                value: v.value - 1
+                            })
+                        ),
+                        du
+                    );
+                }
                 return bin("*",
                     node,
                     bin("+",
