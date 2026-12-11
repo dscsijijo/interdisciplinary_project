@@ -55,6 +55,7 @@ function next(){
     //display the problem
     problemSpan.latex(problem[num]);
 }
+//check if the user's answer is correct
 function submit(){
     let userAnswer=answerSpan.latex();
     console.log("User Answer: " + userAnswer);

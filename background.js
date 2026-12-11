@@ -1,5 +1,6 @@
 let MQ;
 let problemSpan;
+//display the rules for differentiation
 document.addEventListener('DOMContentLoaded',()=>{
     MQ=MathQuill.getInterface(2);
     MQ.StaticMath(document.getElementById("constant_rule")).latex('(c)\'=0');

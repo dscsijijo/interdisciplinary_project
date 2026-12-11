@@ -105,7 +105,7 @@ function parse(input) {
                 //create a variable node with the variable name
                 left = { type: "var", name: current };
             }
-        //if the current string is bracket, parse the argument inside into a node
+            //if the current string is bracket, parse the argument inside into a node
         } else if (current === "\\left(") {
             left = expression(0);
             if (next() !== "\\right)") {
@@ -167,7 +167,7 @@ function parse(input) {
                     left,
                     right
                 };
-            //create a binary node with the operator and left and right operands for other operators
+                //create a binary node with the operator and left and right operands for other operators
             } else {
                 left = {
                     type: "bin",
@@ -182,7 +182,7 @@ function parse(input) {
     }
 
     const result = expression(0);
-
+    //if there are still unparsed strings(which means the input is invalid), throw an error
     if (pos !== exp.length) {
         throw new Error("Unexpected exp: " + front());
     }
@@ -190,37 +190,36 @@ function parse(input) {
     return result;
 }
 function differentiate(node, variable = "x") {
-    const zero = () => ({ type: "num", value: 0 });
-    const one = () => ({ type: "num", value: 1 });
-
+    //constant rule
     if (node.type === "num") {
-        return zero();
+        return { type: "num", value: 0 };
     }
-
+    //variable rule
     if (node.type === "var") {
-        return node.name === variable ? one() : zero();
+        return node.name === variable ? { type: "num", value: 1 } : { type: "num", value: 0 };
     }
-
+    //handles operators
     if (node.type === "bin") {
         const u = node.left;
         const v = node.right;
-
+        //differentiate the left and right operands recursively
         const du = differentiate(u, variable);
         const dv = differentiate(v, variable);
 
         switch (node.op) {
+            //sum and difference rule
             case "+":
                 return bin("+", du, dv);
 
             case "-":
                 return bin("-", du, dv);
-
+            //product rule
             case "*":
                 return bin("+",
                     bin("*", du, v),
                     bin("*", u, dv)
                 );
-
+            //quotient rule
             case "/":
                 return bin("/",
                     bin("-",
@@ -229,9 +228,10 @@ function differentiate(node, variable = "x") {
                     ),
                     bin("^", v, { type: "num", value: 2 })
                 );
-
+            //power rule
             case "^":
-                if (v.type=== "num") {
+                //constant power rule
+                if (v.type === "num") {
                     return bin("*",
                         bin("*",
                             { type: "num", value: v.value },
@@ -243,6 +243,7 @@ function differentiate(node, variable = "x") {
                         du
                     );
                 }
+                //general power rule
                 return bin("*",
                     node,
                     bin("+",
@@ -252,12 +253,13 @@ function differentiate(node, variable = "x") {
                 );
         }
     }
-
+    //handles functions
     if (node.type === "func") {
         const u = node.arg;
         const du = differentiate(u, variable);
 
         switch (node.name) {
+            //trig rules
             case "sin":
                 return bin("*", func("cos", u), du);
 
@@ -277,32 +279,22 @@ function differentiate(node, variable = "x") {
                         type: "num", value: 2
                     })
                 );
-
+            //logarithmic rule
             case "ln":
                 return bin("/", du, u);
-
+            //exponential rule
             case "exp":
                 return bin("*", func("exp", u), du);
-
-            case "sqrt":
-                return bin("/",
-                    du,
-                    bin("*",
-                        { type: "num", value: 2 },
-                        func("sqrt", u)
-                    )
-                );
-
+            //function that is not included in the differentiation rules will throw an error
             default:
                 throw new Error("Unsupported function: " + node.name);
         }
     }
 }
-
+//helper functions to create nodes for the binary tree
 function bin(op, left, right) {
     return { type: "bin", op, left, right };
 }
-
 function func(name, arg) {
     return { type: "func", name, arg };
 }
@@ -311,26 +303,32 @@ function simplify(node) {
     if (node.type === "num" || node.type === "var") {
         return node;
     }
-
+    //simplify the argument for functions
     if (node.type === "func") {
         return {
-            ...node,
+            type: "func",
+            name: node.name,
             arg: simplify(node.arg)
         };
     }
-
+    //if node is operator, simplify the operands recursively
     let left = simplify(node.left);
     let right = simplify(node.right);
-
-    const isNum = n => n.type === "num";
-    const value = n => n.value;
-
+    //helper functions
+    function isNum(n) {
+        return n.type === "num";
+    }
+    function value(n) {
+        return n.value;
+    }
+    //if both operands are numbers, evaluate operation
     if (isNum(left) && isNum(right)) {
         switch (node.op) {
             case "+": return { type: "num", value: value(left) + value(right) };
             case "-": return { type: "num", value: value(left) - value(right) };
             case "*": return { type: "num", value: value(left) * value(right) };
             case "/":
+                //avoid divide by zero error
                 if (value(right) !== 0) {
                     return { type: "num", value: value(left) / value(right) };
                 }
@@ -339,7 +337,6 @@ function simplify(node) {
         }
     }
 
-    // Identity rules
     if (node.op === "+") {
         if (isNum(left) && value(left) === 0) return right;
         if (isNum(right) && value(right) === 0) return left;
@@ -378,7 +375,7 @@ function simplify(node) {
 
     return { type: "bin", op: node.op, left, right };
 }
-
+//binary to string
 function toString(node, parentPrecedence = 0) {
     if (node.type === "num") {
         return String(Number(node.value.toFixed(10)));
@@ -401,25 +398,28 @@ function toString(node, parentPrecedence = 0) {
     };
 
     const p = precedence[node.op];
-
+    //recursively convert the left and right operands to string
     const left = toString(node.left, p);
     const right = toString(
         node.right,
         p + (node.op === "^" ? -1 : 1)
     );
-
-    let result = `${left} ${node.op} ${right}`;
-
+    let result;
+    //handle multiplication operator because it is represented by \cdot in latex, but should be represented by * in the binary tree
+    if (node.op === "*") {
+        //if the left operand is a number and the right operand is a variable, do not add \cdot between them
+        if (node.left.type === "num" && node.right.type === "var") {
+            result = `${left}${right}`;
+        } else {
+            result = `${left} \\cdot ${right}`;
+        }
+    } else {
+        result = `${left} ${node.op} ${right}`;
+    }
+    //add parentheses if the current operator has lower precedence than the parent operator
     if (p < parentPrecedence) {
         result = `(${result})`;
     }
 
     return result;
-}
-
-function symbolicDifferentiate(input, variable = "x") {
-    const tree = parse(input);
-    const derivative = differentiate(tree, variable);
-    const simplified = simplify(derivative);
-    return toString(simplified);
 }
