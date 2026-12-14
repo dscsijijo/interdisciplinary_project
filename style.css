@@ -47,5 +47,5 @@ td,th{
     border: 1px solid black;
 }
 #latex-output-container{
-    visibility: hidden;
+    display: none;
 }
